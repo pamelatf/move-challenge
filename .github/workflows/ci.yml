@@ -59,6 +59,39 @@ jobs:
           name: move-challenge-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
+  release:
+    name: Publicar release com o APK
+    needs: apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: move-challenge-apk
+          path: apk
+
+      - name: Definir a tag da versão
+        id: versao
+        run: |
+          versao=$(grep '^version:' pubspec.yaml | cut -d' ' -f2 | cut -d'+' -f1)
+          echo "tag=v${versao}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar o release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versao.outputs.tag }}
+        run: |
+          arquivo="move-challenge-${TAG}.apk"
+          mv apk/app-release.apk "$arquivo"
+          gh release create "$TAG" "$arquivo" \
+            --title "Move Challenge $TAG" \
+            --notes "APK de release gerado automaticamente pelo CI a partir do commit ${{ github.sha }}." \
+            --latest
+
   e2e-android:
     name: Ponta a ponta (Maestro)
     needs: testes-flutter
